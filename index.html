@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fill-a-Pix</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 600px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .difficulty {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .difficulty button {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .difficulty button.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .game-board {
+            display: inline-block;
+            border: 3px solid #333;
+            background: #f0f0f0;
+            margin: 0 auto;
+            display: block;
+        }
+
+        .grid {
+            display: grid;
+            gap: 1px;
+            background: #999;
+        }
+
+        .cell {
+            width: 40px;
+            height: 40px;
+            background: white;
+            border: 1px solid #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            color: #333;
+            transition: all 0.1s;
+            user-select: none;
+            position: relative;
+        }
+
+        .cell:hover {
+            background: #f5f5f5;
+        }
+
+        .cell.filled {
+            background: #667eea;
+        }
+
+        .cell.filled .clue-number {
+            color: white;
+        }
+
+        .cell.filled .clue-number.complete {
+            color: #bbb;
+        }
+
+        .cell.marked::before {
+            content: 'X';
+            position: absolute;
+            font-size: 28px;
+            color: #d0d0d0;
+            font-weight: bold;
+            z-index: 1;
+        }
+
+        .clue-number {
+            position: relative;
+            z-index: 2;
+            font-weight: bold;
+            color: #000;
+        }
+
+        .clue-number.complete {
+            color: #999;
+        }
+
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-5deg); }
+            75% { transform: rotate(5deg); }
+        }
+
+        .cell.wiggle {
+            animation: wiggle 0.3s ease-in-out;
+            background: #ff6b6b !important;
+        }
+
+        .cell.highlight {
+            background: #ffe0e0 !important;
+            transition: background 0.3s;
+        }
+
+        .cell.filled.highlight {
+            background: #ff9999 !important;
+        }
+
+        .stats {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .message {
+            text-align: center;
+            margin-top: 15px;
+            font-weight: bold;
+            font-size: 18px;
+            color: #667eea;
+            min-height: 25px;
+        }
+
+        .message.success {
+            color: #4caf50;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+
+        .mode-selector button {
+            background: #e0e0e0;
+            color: #333;
+            padding: 8px 16px;
+            font-size: 13px;
+        }
+
+        .mode-selector button.active {
+            background: #764ba2;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Fill-a-Pix</h1>
+        <p class="subtitle">Paint squares around clues to reveal the hidden picture</p>
+        
+        <div class="difficulty">
+            <button onclick="setDifficulty('easy')" class="active" id="btn-easy">Easy</button>
+            <button onclick="setDifficulty('medium')" id="btn-medium">Medium</button>
+            <button onclick="setDifficulty('hard')" id="btn-hard">Hard</button>
+        </div>
+
+        <div class="mode-selector">
+            <button onclick="setMode('fill')" class="active" id="btn-fill">Fill Mode</button>
+            <button onclick="setMode('mark')" id="btn-mark">Mark Mode (X)</button>
+        </div>
+
+        <div class="controls">
+            <button onclick="newGame()">New Puzzle</button>
+            <button onclick="clearBoard()">Clear</button>
+            <button onclick="checkSolution()">Check Solution</button>
+        </div>
+
+        <div id="game-board" class="game-board"></div>
+        
+        <div class="message" id="message"></div>
+        <div class="stats" id="stats"></div>
+    </div>
+
+    <script>
+        let gridSize = 10;
+        let difficulty = 'easy';
+        let solution = [];
+        let grid = [];
+        let clues = [];
+        let currentMode = 'fill';
+
+        const puzzles = {
+            easy: [
+                {
+                    size: 10,
+                    solution: [
+                        [0,0,0,0,0,0,0,0,0,0],
+                        [0,0,0,1,1,1,1,0,0,0],
+                        [0,0,1,1,1,1,1,1,0,0],
+                        [0,1,1,1,1,1,1,1,1,0],
+                        [0,1,1,1,1,1,1,1,1,0],
+                        [0,1,1,1,1,1,1,1,1,0],
+                        [0,1,1,1,1,1,1,1,1,0],
+                        [0,0,1,1,1,1,1,1,0,0],
+                        [0,0,0,1,1,1,1,0,0,0],
+                        [0,0,0,0,0,0,0,0,0,0]
+                    ]
+                }
+            ],
+            medium: [
+                {
+                    size: 10,
+                    solution: [
+                        [0,0,0,0,1,1,0,0,0,0],
+                        [0,0,0,1,1,1,1,0,0,0],
+                        [0,0,1,1,0,0,1,1,0,0],
+                        [0,1,1,0,0,0,0,1,1,0],
+                        [1,1,0,0,0,0,0,0,1,1],
+                        [1,1,0,0,0,0,0,0,1,1],
+                        [0,1,1,0,0,0,0,1,1,0],
+                        [0,0,1,1,0,0,1,1,0,0],
+                        [0,0,0,1,1,1,1,0,0,0],
+                        [0,0,0,0,1,1,0,0,0,0]
+                    ]
+                }
+            ],
+            hard: [
+                {
+                    size: 10,
+                    solution: [
+                        [0,0,0,1,1,1,1,0,0,0],
+                        [0,0,1,1,0,0,1,1,0,0],
+                        [0,1,1,0,0,0,0,1,1,0],
+                        [1,1,0,0,1,1,0,0,1,1],
+                        [1,0,0,1,1,1,1,0,0,1],
+                        [1,0,0,1,1,1,1,0,0,1],
+                        [1,1,0,0,1,1,0,0,1,1],
+                        [0,1,1,0,0,0,0,1,1,0],
+                        [0,0,1,1,0,0,1,1,0,0],
+                        [0,0,0,1,1,1,1,0,0,0]
+                    ]
+                }
+            ]
+        };
+
+        function setDifficulty(level) {
+            difficulty = level;
+            document.querySelectorAll('.difficulty button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`btn-${level}`).classList.add('active');
+            newGame();
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-selector button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`btn-${mode}`).classList.add('active');
+        }
+
+        function generateClues(sol) {
+            const size = sol.length;
+            const clueGrid = [];
+            
+            for (let i = 0; i < size; i++) {
+                clueGrid[i] = [];
+                for (let j = 0; j < size; j++) {
+                    let count = 0;
+                    for (let di = -1; di <= 1; di++) {
+                        for (let dj = -1; dj <= 1; dj++) {
+                            const ni = i + di;
+                            const nj = j + dj;
+                            if (ni >= 0 && ni < size && nj >= 0 && nj < size) {
+                                count += sol[ni][nj];
+                            }
+                        }
+                    }
+                    clueGrid[i][j] = count;
+                }
+            }
+            return clueGrid;
+        }
+
+        function selectCluesToShow(clueGrid, sol, percentage) {
+            const size = clueGrid.length;
+            const totalCells = size * size;
+            const numClues = Math.floor(totalCells * percentage);
+            const cluePositions = [];
+            
+            for (let i = 0; i < size; i++) {
+                for (let j = 0; j < size; j++) {
+                    cluePositions.push([i, j]);
+                }
+            }
+            
+            // Shuffle and select
+            for (let i = cluePositions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cluePositions[i], cluePositions[j]] = [cluePositions[j], cluePositions[i]];
+            }
+            
+            const selected = [];
+            for (let i = 0; i < numClues; i++) {
+                const [row, col] = cluePositions[i];
+                selected.push({row, col, value: clueGrid[row][col]});
+            }
+            
+            return selected;
+        }
+
+        function newGame() {
+            const puzzleSet = puzzles[difficulty];
+            const puzzle = puzzleSet[Math.floor(Math.random() * puzzleSet.length)];
+            
+            solution = puzzle.solution;
+            gridSize = puzzle.size;
+            
+            grid = Array(gridSize).fill(null).map(() => 
+                Array(gridSize).fill(0)
+            );
+            
+            const allClues = generateClues(solution);
+            
+            let cluePercentage;
+            if (difficulty === 'easy') cluePercentage = 0.5;
+            else if (difficulty === 'medium') cluePercentage = 0.3;
+            else cluePercentage = 0.2;
+            
+            clues = selectCluesToShow(allClues, solution, cluePercentage);
+            
+            renderGrid();
+            document.getElementById('message').textContent = '';
+            updateStats();
+        }
+
+        function renderGrid() {
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            
+            const gridEl = document.createElement('div');
+            gridEl.className = 'grid';
+            gridEl.style.gridTemplateColumns = `repeat(${gridSize}, 40px)`;
+            
+            for (let i = 0; i < gridSize; i++) {
+                for (let j = 0; j < gridSize; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    
+                    const clue = clues.find(c => c.row === i && c.col === j);
+                    if (clue) {
+                        const span = document.createElement('span');
+                        span.className = 'clue-number';
+                        span.textContent = clue.value;
+                        cell.appendChild(span);
+                    }
+                    
+                    if (grid[i][j] === 1) {
+                        cell.classList.add('filled');
+                    } else if (grid[i][j] === -1) {
+                        cell.classList.add('marked');
+                    }
+                    
+                    // Check if clue is complete
+                    if (clue) {
+                        const isComplete = checkClueComplete(i, j, clue.value);
+                        if (isComplete) {
+                            cell.querySelector('.clue-number').classList.add('complete');
+                        }
+                    }
+                    
+                    cell.addEventListener('click', () => toggleCell(i, j));
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        smartFill(i, j);
+                    });
+                    
+                    gridEl.appendChild(cell);
+                }
+            }
+            
+            board.appendChild(gridEl);
+        }
+
+        function toggleCell(row, col) {
+            if (currentMode === 'fill') {
+                if (grid[row][col] === 1) {
+                    grid[row][col] = 0;
+                } else if (grid[row][col] === -1) {
+                    grid[row][col] = 1;
+                } else {
+                    grid[row][col] = 1;
+                }
+            } else {
+                if (grid[row][col] === -1) {
+                    grid[row][col] = 0;
+                } else if (grid[row][col] === 1) {
+                    grid[row][col] = -1;
+                } else {
+                    grid[row][col] = -1;
+                }
+            }
+            renderGrid();
+            updateStats();
+        }
+
+        function smartFill(row, col) {
+            const clue = clues.find(c => c.row === row && c.col === col);
+            if (!clue) return;
+
+            const neighbors = [];
+            let filledCount = 0;
+            let markedCount = 0;
+            let emptyCount = 0;
+
+            for (let di = -1; di <= 1; di++) {
+                for (let dj = -1; dj <= 1; dj++) {
+                    const ni = row + di;
+                    const nj = col + dj;
+                    if (ni >= 0 && ni < gridSize && nj >= 0 && nj < gridSize) {
+                        neighbors.push({i: ni, j: nj});
+                        if (grid[ni][nj] === 1) filledCount++;
+                        else if (grid[ni][nj] === -1) markedCount++;
+                        else emptyCount++;
+                    }
+                }
+            }
+
+            const totalNeighbors = neighbors.length;
+            const targetFilled = clue.value;
+
+            // If we have exactly the right number filled, mark the rest as X
+            if (filledCount === targetFilled && emptyCount > 0) {
+                neighbors.forEach(n => {
+                    if (grid[n.i][n.j] === 0) {
+                        grid[n.i][n.j] = -1;
+                    }
+                });
+                renderGrid();
+                updateStats();
+            }
+            // If we have exactly enough marked, fill the rest
+            else if (markedCount === (totalNeighbors - targetFilled) && emptyCount > 0) {
+                neighbors.forEach(n => {
+                    if (grid[n.i][n.j] === 0) {
+                        grid[n.i][n.j] = 1;
+                    }
+                });
+                renderGrid();
+                updateStats();
+            }
+            // Not ready - show feedback
+            else {
+                showNotReadyFeedback(row, col, neighbors);
+            }
+        }
+
+        function showNotReadyFeedback(row, col, neighbors) {
+            // Use a more direct selector approach
+            const allCells = Array.from(document.querySelectorAll('.cell'));
+            
+            // Find and wiggle the clue cell
+            const clueCell = allCells.find(cell => 
+                parseInt(cell.dataset.row) === row && parseInt(cell.dataset.col) === col
+            );
+            
+            if (clueCell) {
+                clueCell.classList.add('wiggle');
+                setTimeout(() => clueCell.classList.remove('wiggle'), 300);
+            }
+
+            // Highlight all neighbor cells in the 3x3 grid
+            neighbors.forEach(n => {
+                const neighborCell = allCells.find(cell => 
+                    parseInt(cell.dataset.row) === n.i && parseInt(cell.dataset.col) === n.j
+                );
+                
+                if (neighborCell) {
+                    neighborCell.classList.add('highlight');
+                    setTimeout(() => neighborCell.classList.remove('highlight'), 600);
+                }
+            });
+        }
+
+        function checkClueComplete(row, col, target) {
+            let filledCount = 0;
+            let markedCount = 0;
+
+            for (let di = -1; di <= 1; di++) {
+                for (let dj = -1; dj <= 1; dj++) {
+                    const ni = row + di;
+                    const nj = col + dj;
+                    if (ni >= 0 && ni < gridSize && nj >= 0 && nj < gridSize) {
+                        if (grid[ni][nj] === 1) filledCount++;
+                        else if (grid[ni][nj] === -1) markedCount++;
+                        else return false; // If any square is empty, not complete
+                    }
+                }
+            }
+
+            return true; // All squares are filled with either black or X
+        }
+
+        function clearBoard() {
+            grid = Array(gridSize).fill(null).map(() => 
+                Array(gridSize).fill(0)
+            );
+            renderGrid();
+            document.getElementById('message').textContent = '';
+            updateStats();
+        }
+
+        function checkSolution() {
+            let correct = true;
+            for (let i = 0; i < gridSize; i++) {
+                for (let j = 0; j < gridSize; j++) {
+                    if ((grid[i][j] === 1 ? 1 : 0) !== solution[i][j]) {
+                        correct = false;
+                        break;
+                    }
+                }
+                if (!correct) break;
+            }
+            
+            const msg = document.getElementById('message');
+            if (correct) {
+                msg.textContent = '🎉 Congratulations! Puzzle solved!';
+                msg.className = 'message success';
+            } else {
+                msg.textContent = 'Not quite right. Keep trying!';
+                msg.className = 'message';
+            }
+        }
+
+        function updateStats() {
+            const filled = grid.flat().filter(c => c === 1).length;
+            const target = solution.flat().reduce((a, b) => a + b, 0);
+            document.getElementById('stats').textContent = 
+                `Filled: ${filled} / Target: ${target} squares`;
+        }
+
+        // Initialize game
+        newGame();
+    </script>
+</body>
+</html>
