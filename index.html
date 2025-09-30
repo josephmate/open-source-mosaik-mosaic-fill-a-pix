@@ -359,7 +359,6 @@
                 }
             }
             
-            // Shuffle and select
             for (let i = cluePositions.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [cluePositions[i], cluePositions[j]] = [cluePositions[j], cluePositions[i]];
@@ -428,7 +427,6 @@
                         cell.classList.add('marked');
                     }
                     
-                    // Check if clue is complete
                     if (clue) {
                         const isComplete = checkClueComplete(i, j, clue.value);
                         if (isComplete) {
@@ -497,7 +495,6 @@
             const totalNeighbors = neighbors.length;
             const targetFilled = clue.value;
 
-            // If we have exactly the right number filled, mark the rest as X
             if (filledCount === targetFilled && emptyCount > 0) {
                 neighbors.forEach(n => {
                     if (grid[n.i][n.j] === 0) {
@@ -506,8 +503,8 @@
                 });
                 renderGrid();
                 updateStats();
+                checkForAutoWin();
             }
-            // If we have exactly enough marked, fill the rest
             else if (markedCount === (totalNeighbors - targetFilled) && emptyCount > 0) {
                 neighbors.forEach(n => {
                     if (grid[n.i][n.j] === 0) {
@@ -516,18 +513,16 @@
                 });
                 renderGrid();
                 updateStats();
+                checkForAutoWin();
             }
-            // Not ready - show feedback
             else {
                 showNotReadyFeedback(row, col, neighbors);
             }
         }
 
         function showNotReadyFeedback(row, col, neighbors) {
-            // Use a more direct selector approach
             const allCells = Array.from(document.querySelectorAll('.cell'));
             
-            // Find and wiggle the clue cell
             const clueCell = allCells.find(cell => 
                 parseInt(cell.dataset.row) === row && parseInt(cell.dataset.col) === col
             );
@@ -537,7 +532,6 @@
                 setTimeout(() => clueCell.classList.remove('wiggle'), 300);
             }
 
-            // Highlight all neighbor cells in the 3x3 grid
             neighbors.forEach(n => {
                 const neighborCell = allCells.find(cell => 
                     parseInt(cell.dataset.row) === n.i && parseInt(cell.dataset.col) === n.j
@@ -548,25 +542,6 @@
                     setTimeout(() => neighborCell.classList.remove('highlight'), 600);
                 }
             });
-        }
-
-        function checkClueComplete(row, col, target) {
-            let filledCount = 0;
-            let markedCount = 0;
-
-            for (let di = -1; di <= 1; di++) {
-                for (let dj = -1; dj <= 1; dj++) {
-                    const ni = row + di;
-                    const nj = col + dj;
-                    if (ni >= 0 && ni < gridSize && nj >= 0 && nj < gridSize) {
-                        if (grid[ni][nj] === 1) filledCount++;
-                        else if (grid[ni][nj] === -1) markedCount++;
-                        else return false; // If any square is empty, not complete
-                    }
-                }
-            }
-
-            return true; // All squares are filled with either black or X
         }
 
         function clearBoard() {
@@ -600,6 +575,38 @@
             }
         }
 
+        function checkForAutoWin() {
+            let hasEmpty = false;
+            for (let i = 0; i < gridSize; i++) {
+                for (let j = 0; j < gridSize; j++) {
+                    if (grid[i][j] === 0) {
+                        hasEmpty = true;
+                        break;
+                    }
+                }
+                if (hasEmpty) break;
+            }
+
+            if (!hasEmpty) {
+                let correct = true;
+                for (let i = 0; i < gridSize; i++) {
+                    for (let j = 0; j < gridSize; j++) {
+                        if ((grid[i][j] === 1 ? 1 : 0) !== solution[i][j]) {
+                            correct = false;
+                            break;
+                        }
+                    }
+                    if (!correct) break;
+                }
+
+                const msg = document.getElementById('message');
+                if (correct) {
+                    msg.textContent = '🎉 Congratulations! Puzzle solved!';
+                    msg.className = 'message success';
+                }
+            }
+        }
+
         function updateStats() {
             const filled = grid.flat().filter(c => c === 1).length;
             const target = solution.flat().reduce((a, b) => a + b, 0);
@@ -607,7 +614,25 @@
                 `Filled: ${filled} / Target: ${target} squares`;
         }
 
-        // Initialize game
+        function checkClueComplete(row, col, target) {
+            let filledCount = 0;
+            let markedCount = 0;
+
+            for (let di = -1; di <= 1; di++) {
+                for (let dj = -1; dj <= 1; dj++) {
+                    const ni = row + di;
+                    const nj = col + dj;
+                    if (ni >= 0 && ni < gridSize && nj >= 0 && nj < gridSize) {
+                        if (grid[ni][nj] === 1) filledCount++;
+                        else if (grid[ni][nj] === -1) markedCount++;
+                        else return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
         newGame();
     </script>
 </body>
